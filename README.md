@@ -24,11 +24,19 @@ the new pane beside this one, `prefix h` below it, as vim's `:vsplit` and `:spli
 Terminal uses for its own tabs, and `Alt-1` to `Alt-9` jump to that tab. GNOME Terminal grabs
 `Alt-N` for its own tabs first, so where it is installed `install.sh` turns those shortcuts off
 (`switch-to-tab-N` in its gsettings). Use `Ctrl-PageUp`/`Ctrl-PageDown` for terminal tabs.
-Copy mode (`prefix [`) and the command prompt (`prefix :`) use vi keys.
+Copy mode (`prefix [`) and the command prompt (`prefix :`) use vi keys, and `v` starts the
+selection there, as it does in vim; Space still works.
 Scrollback keeps 50000 lines per pane.
 The mouse works: click a tab, wheel to scroll back, drag a pane border.
 True color reaches nvim through `TERM=tmux-256color` and `terminal-features` `*:RGB`.
 Esc inside nvim is not delayed; `escape-time` is 10ms (tmux 3.4 defaults to half a second).
+
+## Terminal font
+
+`install.sh` puts the Hack Nerd Font ttfs (nerd-fonts v3.4.0) in `/usr/local/share/fonts` and
+switches GNOME Terminal's default profile to `Hack Nerd Font Mono`, keeping the size the profile
+already had. tmux and neovim render in whatever font the terminal uses, so the glyph icons work
+there with nothing further to configure.
 
 `make-ctags.sh` builds a `tags` file for a project and skips the usual junk directories.
 
@@ -80,6 +88,10 @@ vim-plug itself on first launch.
 
 - Line numbers show the absolute number on the current line and the distance on every other
   line, so the count for a `j`, `k`, `d` or `y` reads straight off the gutter.
+- Code auto-wraps at 100 columns, with a red highlight past the limit: python, rust, go, lua,
+  vim and solidity, from one-line `after/ftplugin` files. Git commit messages wrap at 72, the
+  width neovim's own ftplugin picks. Everything else, including markdown, plain text, jsonl and
+  files with no filetype, never wraps and never shows the highlight.
 - Undo history persists on disk, so `u` still works after closing and reopening a file.
 - Space is the leader key, so `<leader>m` below means Space then `m`.
 - `Ctrl-A` in normal mode selects the whole file. Increment a number with `Ctrl-A` in visual
