@@ -22,10 +22,37 @@ def test_editing_options(nvim):
         title = vim.o.title, background = vim.o.background, wildignore = vim.o.wildignore,
     }""")
     assert got == {
-        "expandtab": True, "tabstop": 2, "shiftwidth": 2, "softtabstop": 2, "textwidth": 100,
+        "expandtab": True, "tabstop": 2, "shiftwidth": 2, "softtabstop": 2, "textwidth": 0,
         "scrolloff": 7, "ignorecase": True, "smartcase": True, "clipboard": "unnamed",
         "title": True, "background": "dark", "wildignore": "*/target/*,*.pyc",
     }
+
+
+@pytest.mark.parametrize("name,content", [
+    ("notes.md", "# hi\n"), ("notes.txt", "hi\n"), ("log.jsonl", "{}\n"), ("noext", "hi\n"),
+], ids=["markdown", "text", "jsonl", "no-filetype"])
+def test_prose_and_unknown_files_do_not_auto_wrap(nvim, tmp_path, name, content):
+    f = tmp_path / name
+    f.write_text(content)
+    assert nvim.lua("vim.bo.textwidth", file=f) == 0
+
+
+@pytest.mark.parametrize("name,content", [
+    ("a.py", "x = 1\n"), ("a.rs", "fn main() {}\n"), ("main.go", "package main\n"),
+    ("a.lua", "local x = 1\n"), ("a.vim", "let x = 1\n"), ("a.sol", "pragma solidity ^0.8.0;\n"),
+], ids=["python", "rust", "go", "lua", "vim", "solidity"])
+def test_code_files_auto_wrap_at_100(nvim, tmp_path, name, content):
+    f = tmp_path / name
+    f.write_text(content)
+    assert nvim.lua("vim.bo.textwidth", file=f) == 100
+
+
+def test_git_commit_messages_auto_wrap_at_72(nvim, tmp_path):
+    """The width git's own docs use; neovim's gitcommit ftplugin supplies it once the
+    global textwidth stays 0 instead of forcing 100."""
+    f = tmp_path / "COMMIT_EDITMSG"
+    f.write_text("subject\n")
+    assert nvim.lua("vim.bo.textwidth", file=f) == 72
 
 
 def test_line_numbers_are_relative_except_the_current_line(nvim):

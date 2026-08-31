@@ -44,8 +44,7 @@ set scrolloff=7
 " Use the system clipboard for everything (needs xclip / wl-clipboard: see install.sh)
 set clipboard=unnamed
 
-" Auto-wrap at 100 characters ('t' is in neovim's default 'formatoptions')
-set textwidth=100
+" No auto-wrap by default; after/ftplugin sets textwidth=100 for the code filetypes
 
 " Highlight characters past column 100
 highlight OverLength ctermbg=darkred ctermfg=white guibg=#592929
