@@ -163,8 +163,9 @@ if [ "${DOTFILES_SKIP_PACKAGES:-}" = 1 ]; then
 fi
 # flake8: linter run by nvim-lint.  xclip: clipboard provider for neovim's 'clipboard'
 # option on X11.  ripgrep: the file lister and grepprg behind ctrlp in init.vim.
-# tmux: reads the .tmux.conf linked above.
-packages=(python3-pip-whl curl openssh-server flake8 xclip ripgrep tmux)
+# tmux: reads the .tmux.conf linked above.  fontconfig and xz-utils: fc-cache/fc-list
+# and the .tar.xz unpack for the Hack Nerd Font install below.
+packages=(python3-pip-whl curl openssh-server flake8 xclip ripgrep tmux fontconfig xz-utils)
 # wl-clipboard, the Wayland clipboard provider, only where a compositor answers. neovim
 # picks wl-copy whenever WAYLAND_DISPLAY is set, and in a docker sandbox that variable
 # leaks in from the host with no socket behind it, so every yank ended in a clipboard
@@ -215,6 +216,19 @@ if ! sudo cmp -s "$DOTFILE_REPO/.inputrc" /root/.inputrc; then
 fi
 # Install/refresh vim-plug plugins non-interactively
 nvim --headless +'PlugInstall --sync' +qall
+# Hack Nerd Font: Hack plus the glyph icons tmux status lines and neovim plugins draw.
+# fontconfig knows no versions, so presence is the skip test; to force a re-download,
+# delete /usr/local/share/fonts/hack-nerd-font and re-run.
+if ! fc-list : family | grep -q "Hack Nerd Font Mono"; then
+  font_tmp="$(mktemp -d)"
+  curl -fsSL https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/Hack.tar.xz \
+    | tar -xJ -C "$font_tmp"
+  sudo mkdir -p /usr/local/share/fonts/hack-nerd-font
+  sudo install -m 0644 "$font_tmp"/*.ttf /usr/local/share/fonts/hack-nerd-font/
+  rm -rf "$font_tmp"
+  sudo fc-cache -f >/dev/null
+  echo "installed Hack Nerd Font to /usr/local/share/fonts/hack-nerd-font"
+fi
 # GNOME Terminal takes Alt-1..9 for its own tabs before tmux can see them, and .tmux.conf
 # wants them for its tabs. Only where GNOME Terminal is installed, as its schema shows.
 # gsettings writes through the session bus; outside a desktop session (ssh, a test run)
@@ -232,6 +246,25 @@ if command -v gsettings >/dev/null 2>&1 \
       echo "gnome-terminal: Alt-$n handed to tmux"
     fi
   done
+fi
+# Point GNOME Terminal's default profile at the font installed above. tmux and neovim
+# render in whatever the terminal uses, so this is the only place the font is set. The
+# size already in the profile is kept; 'Monospace 12', the schema default, is what the
+# font key holds when the profile still follows the system font.
+if command -v gsettings >/dev/null 2>&1 \
+   && "${gsettings_cmd[@]}" list-relocatable-schemas 2>/dev/null | grep -qx org.gnome.Terminal.Legacy.Profile; then
+  profile_uuid="$("${gsettings_cmd[@]}" get org.gnome.Terminal.ProfilesList default 2>/dev/null | tr -d "'")"
+  if [ -n "$profile_uuid" ]; then
+    profile="org.gnome.Terminal.Legacy.Profile:/org/gnome/terminal/legacy/profiles:/:$profile_uuid/"
+    font="$("${gsettings_cmd[@]}" get "$profile" font | tr -d "'")"
+    if [[ "$font" != "Hack Nerd Font Mono "* ]]; then
+      size="${font##* }"
+      [[ "$size" =~ ^[0-9.]+$ ]] || size=12
+      "${gsettings_cmd[@]}" set "$profile" font "Hack Nerd Font Mono $size"
+      "${gsettings_cmd[@]}" set "$profile" use-system-font false
+      echo "gnome-terminal: font set to Hack Nerd Font Mono $size"
+    fi
+  fi
 fi
 # rust-analyzer for neovim's rust LSP. rustup is per-user, so there's no apt package;
 # skip quietly on machines without rust.

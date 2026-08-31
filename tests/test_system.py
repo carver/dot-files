@@ -82,6 +82,27 @@ def test_gnome_terminal_hands_alt_n_to_tmux():
     assert [gsettings("get", GNOME_TERMINAL_KEYS, f"switch-to-tab-{n}") for n in range(1, 10)] == ["'disabled'"] * 9
 
 
+def test_hack_nerd_font_mono_is_installed():
+    """After install.sh has run (the first test). The family name is what apps select by,
+    so it is what fc-list must report."""
+    r = subprocess.run(["fc-list", ":", "family"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    families = {f for line in r.stdout.splitlines() for f in line.split(",")}
+    assert "Hack Nerd Font Mono" in families
+
+
+def test_gnome_terminal_uses_hack_nerd_font_mono():
+    """Only where GNOME Terminal is installed, like the Alt-n test. tmux and neovim run
+    inside the terminal, so its font is the one they render with."""
+    if not shutil.which("gsettings") or \
+            "org.gnome.Terminal.Legacy.Profile" not in gsettings("list-relocatable-schemas").split():
+        pytest.skip("no GNOME Terminal here")
+    uuid = gsettings("get", "org.gnome.Terminal.ProfilesList", "default").strip("'")
+    profile = f"org.gnome.Terminal.Legacy.Profile:/org/gnome/terminal/legacy/profiles:/:{uuid}/"
+    assert gsettings("get", profile, "use-system-font") == "false"
+    assert gsettings("get", profile, "font").startswith("'Hack Nerd Font Mono ")
+
+
 def sudo_is_sudo_rs():
     return "sudo-rs" in subprocess.run(["sudo", "--version"], capture_output=True, text=True).stdout
 
@@ -127,7 +148,8 @@ def test_second_run_is_quiet_and_changes_nothing():
     r = run_install()
     assert r.returncode == 0, r.stdout + r.stderr
     own_lines = ("installed neovim", "installed /etc/sudoers.d", "installed /root/.inputrc",
-                 "moved existing", "removed stale link", "removed wl-clipboard", "handed to tmux")
+                 "moved existing", "removed stale link", "removed wl-clipboard", "handed to tmux",
+                 "installed Hack Nerd Font", "font set to Hack")
     assert not any(w in r.stdout for w in own_lines), r.stdout
     after = {m: snapshot(HOME / m) if (HOME / m).is_dir() else os.readlink(HOME / m) if (HOME / m).is_symlink()
              else (HOME / m).read_bytes() for m in MANAGED}
