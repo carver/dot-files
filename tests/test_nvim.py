@@ -132,11 +132,22 @@ def test_pasting_over_a_selection_keeps_the_register(nvim, tmp_path):
     assert got == {"line": "one one", "reg": "one"}
 
 
-def test_overlength_highlight_applies_per_window(nvim, tmp_path):
+MATCHES = "vim.tbl_map(function(m) return { m.group, m.pattern } end, vim.fn.getmatches())"
+
+
+def test_overlength_highlight_starts_where_auto_wrap_does(nvim, tmp_path):
+    py = tmp_path / "a.py"
+    py.write_text("x = 1\n")
+    assert nvim.lua(MATCHES, file=py) == [["OverLength", r"\%>100v.\+"]]
+    commit = tmp_path / "COMMIT_EDITMSG"
+    commit.write_text("subject\n")
+    assert nvim.lua(MATCHES, file=commit) == [["OverLength", r"\%>72v.\+"]]
+
+
+def test_no_overlength_highlight_where_nothing_wraps(nvim, tmp_path):
     f = tmp_path / "a.txt"
     f.write_text("x\n")
-    groups = nvim.lua("vim.tbl_map(function(m) return m.group end, vim.fn.getmatches())", file=f)
-    assert groups == ["OverLength"]
+    assert nvim.lua(MATCHES, file=f) == []
 
 
 def test_trailing_whitespace_is_stripped_from_python_on_save(nvim, tmp_path):

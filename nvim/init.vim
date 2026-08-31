@@ -46,16 +46,25 @@ set clipboard=unnamed
 
 " No auto-wrap by default; after/ftplugin sets textwidth=100 for the code filetypes
 
-" Highlight characters past column 100
+" Highlight characters past 'textwidth', in the buffers that have one
 highlight OverLength ctermbg=darkred ctermfg=white guibg=#592929
+function! s:over_length_match() abort
+  if &textwidth > 0
+    execute 'match OverLength /\%>' . &textwidth . 'v.\+/'
+  else
+    match none
+  endif
+endfunction
 
 " Ignore rust build folders and compiled python in Ctrl-P, :find, etc.
 set wildignore+=*/target/*,*.pyc
 
 augroup vimrc
   autocmd!
-  " :match is per-window, so re-apply it whenever a buffer shows up in a window
-  autocmd BufWinEnter * match OverLength /\%101v.\+/
+  " :match is per-window and 'textwidth' per-buffer, so redo the match whenever a buffer
+  " shows up in a window (ftplugins have set textwidth by then) or textwidth changes
+  autocmd BufWinEnter * call s:over_length_match()
+  autocmd OptionSet textwidth call s:over_length_match()
   " Remove trailing whitespace on save
   autocmd BufWritePre *.py :%s/\s\+$//e
   " Reload this config after every write, whether edited via ~/.config or the repo path
