@@ -219,7 +219,7 @@ nvim --headless +'PlugInstall --sync' +qall
 # Hack Nerd Font: Hack plus the glyph icons tmux status lines and neovim plugins draw.
 # fontconfig knows no versions, so presence is the skip test; to force a re-download,
 # delete /usr/local/share/fonts/hack-nerd-font and re-run.
-if ! fc-list : family | grep -q "Hack Nerd Font Mono"; then
+if ! fc-list : family | grep -q "Hack Nerd Font"; then
   font_tmp="$(mktemp -d)"
   curl -fsSL https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/Hack.tar.xz \
     | tar -xJ -C "$font_tmp"
@@ -257,12 +257,14 @@ if command -v gsettings >/dev/null 2>&1 \
   if [ -n "$profile_uuid" ]; then
     profile="org.gnome.Terminal.Legacy.Profile:/org/gnome/terminal/legacy/profiles:/:$profile_uuid/"
     font="$("${gsettings_cmd[@]}" get "$profile" font | tr -d "'")"
-    if [[ "$font" != "Hack Nerd Font Mono "* ]]; then
+    # The standard variant, not Mono: its icons keep their full width. The pattern pins
+    # the family exactly, so a profile left on Mono or Propo is moved off it.
+    if [[ "$font" != "Hack Nerd Font "[0-9]* ]]; then
       size="${font##* }"
       [[ "$size" =~ ^[0-9.]+$ ]] || size=12
-      "${gsettings_cmd[@]}" set "$profile" font "Hack Nerd Font Mono $size"
+      "${gsettings_cmd[@]}" set "$profile" font "Hack Nerd Font $size"
       "${gsettings_cmd[@]}" set "$profile" use-system-font false
-      echo "gnome-terminal: font set to Hack Nerd Font Mono $size"
+      echo "gnome-terminal: font set to Hack Nerd Font $size"
     fi
   fi
 fi

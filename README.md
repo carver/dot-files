@@ -34,8 +34,8 @@ Esc inside nvim is not delayed; `escape-time` is 10ms (tmux 3.4 defaults to half
 ## Terminal font
 
 `install.sh` puts the Hack Nerd Font ttfs (nerd-fonts v3.4.0) in `/usr/local/share/fonts` and
-switches GNOME Terminal's default profile to `Hack Nerd Font Mono`, keeping the size the profile
-already had. tmux and neovim render in whatever font the terminal uses, so the glyph icons work
+switches GNOME Terminal's default profile to `Hack Nerd Font`, keeping the size the profile
+already had. The standard variant, not Mono, so the glyph icons keep their full width. tmux and neovim render in whatever font the terminal uses, so the glyph icons work
 there with nothing further to configure.
 
 `make-ctags.sh` builds a `tags` file for a project and skips the usual junk directories.

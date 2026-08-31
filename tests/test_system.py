@@ -82,25 +82,29 @@ def test_gnome_terminal_hands_alt_n_to_tmux():
     assert [gsettings("get", GNOME_TERMINAL_KEYS, f"switch-to-tab-{n}") for n in range(1, 10)] == ["'disabled'"] * 9
 
 
-def test_hack_nerd_font_mono_is_installed():
+def test_hack_nerd_font_is_installed():
     """After install.sh has run (the first test). The family name is what apps select by,
     so it is what fc-list must report."""
     r = subprocess.run(["fc-list", ":", "family"], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     families = {f for line in r.stdout.splitlines() for f in line.split(",")}
-    assert "Hack Nerd Font Mono" in families
+    assert "Hack Nerd Font" in families
 
 
-def test_gnome_terminal_uses_hack_nerd_font_mono():
-    """Only where GNOME Terminal is installed, like the Alt-n test. tmux and neovim run
-    inside the terminal, so its font is the one they render with."""
+def test_gnome_terminal_uses_hack_nerd_font():
+    """The standard variant, not Mono or Propo. Only where GNOME Terminal is installed,
+    like the Alt-n test. tmux and neovim run inside the terminal, so its font is the one
+    they render with."""
     if not shutil.which("gsettings") or \
             "org.gnome.Terminal.Legacy.Profile" not in gsettings("list-relocatable-schemas").split():
         pytest.skip("no GNOME Terminal here")
     uuid = gsettings("get", "org.gnome.Terminal.ProfilesList", "default").strip("'")
     profile = f"org.gnome.Terminal.Legacy.Profile:/org/gnome/terminal/legacy/profiles:/:{uuid}/"
     assert gsettings("get", profile, "use-system-font") == "false"
-    assert gsettings("get", profile, "font").startswith("'Hack Nerd Font Mono ")
+    font = gsettings("get", profile, "font").strip("'")
+    family, size = font.rsplit(" ", 1)
+    assert family == "Hack Nerd Font"
+    assert size.replace(".", "").isdigit()
 
 
 def sudo_is_sudo_rs():
