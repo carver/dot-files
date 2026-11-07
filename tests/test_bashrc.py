@@ -98,13 +98,13 @@ def test_interactive_shell_loads_aliases(installed_home):
     assert Shell(installed_home).out("alias ll", mode="interactive") == "alias ll='ls -alF'"
 
 
-def test_rustflags_follow_rustc(home, tmp_path):
+def test_rustflags_stay_unset_with_rustc(home, tmp_path):
+    # A RUSTFLAGS here would make local builds differ from CI's, and every tool that
+    # sets its own (cargo-mutants' cap_lints) would rebuild each dependency.
     fake_bin = tmp_path / "bin"
     fake_bin.mkdir()
     rustc = fake_bin / "rustc"
     rustc.write_text("#!/bin/sh\n")
     rustc.chmod(0o755)
     with_rustc = Shell(home, path=f"{fake_bin}:{path_without('rustc')}")
-    assert with_rustc.out('echo "$RUSTFLAGS"', mode="interactive") == "-D warnings"
-    without = Shell(home, path=path_without("rustc"))
-    assert without.out('echo "${RUSTFLAGS-unset}"', mode="interactive") == "unset"
+    assert with_rustc.out('echo "${RUSTFLAGS-unset}"', mode="interactive") == "unset"
