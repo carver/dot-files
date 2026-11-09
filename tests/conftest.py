@@ -74,12 +74,18 @@ def path_without(*tools):
 
 
 def clean_env(home, path=None):
-    return {
+    env = {
         "HOME": str(home),
         "PATH": path or os.environ["PATH"],
         "TERM": "xterm-256color",
         "LANG": "C.UTF-8",
     }
+    # A commit check (llm-toolbox's agent-commit-gate) sets AGENT_SECRETS_FILE to empty,
+    # and the sandbox's login and interactive startup files then source no secrets file.
+    # Unset, they fall back to the real one. So it passes through as it is, empty too.
+    if "AGENT_SECRETS_FILE" in os.environ:
+        env["AGENT_SECRETS_FILE"] = os.environ["AGENT_SECRETS_FILE"]
+    return env
 
 
 def stderr_without_noise(text):
