@@ -144,13 +144,19 @@ fi
 link "$DOTFILE_REPO/.tmux.conf" ~/.tmux.conf
 
 # ---- ssh -------------------------------------------------------------------
-# Append only the keys that aren't already present.
-mkdir -p ~/.ssh
-touch ~/.ssh/authorized_keys
-while IFS= read -r key; do
-  [ -n "$key" ] || continue
-  grep -qxF -- "$key" ~/.ssh/authorized_keys || echo "$key" >>~/.ssh/authorized_keys
-done <"$DOTFILE_REPO/authorized_keys"
+# Append only the keys that aren't already present. Not on macOS: nothing there has
+# asked for inbound ssh, and the Mac may be an employer's.
+case "$OSTYPE" in
+  darwin*) ;;
+  *)
+    mkdir -p ~/.ssh
+    touch ~/.ssh/authorized_keys
+    while IFS= read -r key; do
+      [ -n "$key" ] || continue
+      grep -qxF -- "$key" ~/.ssh/authorized_keys || echo "$key" >>~/.ssh/authorized_keys
+    done <"$DOTFILE_REPO/authorized_keys"
+    ;;
+esac
 
 # ---- packages --------------------------------------------------------------
 # Everything above only touches $HOME. From here on it is apt, snap, sudoers and desktop

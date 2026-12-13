@@ -5,7 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from conftest import REPO, install, snapshot
+from conftest import DARWIN, REPO, darwin_only, install, snapshot
+
+linux_only = pytest.mark.skipif(DARWIN, reason="install.sh adds no ssh key on macOS")
 
 LINKS = {
     ".bashrc": REPO / ".bashrc",
@@ -157,6 +159,21 @@ def test_leftover_vim_state_gets_a_note(home):
     assert "rm -rf ~/.vim ~/.viminfo" in r.stdout
 
 
+@darwin_only
+def test_macos_gets_no_authorized_key(home):
+    ok(home)
+    assert not (home / ".ssh").exists()
+
+
+@darwin_only
+def test_macos_leaves_existing_keys_as_they_are(home):
+    (home / ".ssh").mkdir()
+    (home / ".ssh" / "authorized_keys").write_text("ssh-ed25519 AAAAexisting other@host\n")
+    ok(home)
+    assert (home / ".ssh" / "authorized_keys").read_text() == "ssh-ed25519 AAAAexisting other@host\n"
+
+
+@linux_only
 def test_authorized_key_is_added_once(home):
     ok(home)
     keys = (home / ".ssh" / "authorized_keys").read_text().splitlines()
@@ -165,6 +182,7 @@ def test_authorized_key_is_added_once(home):
     assert (home / ".ssh" / "authorized_keys").read_text().splitlines().count(REPO_KEY) == 1
 
 
+@linux_only
 def test_existing_keys_are_kept(home):
     (home / ".ssh").mkdir()
     (home / ".ssh" / "authorized_keys").write_text("ssh-ed25519 AAAAexisting other@host\n")
