@@ -63,6 +63,12 @@ def test_everyday_aliases_exist(installed_home):
     assert names == ["alias serve", "alias freq", "alias ll", "alias la", "alias l", "alias gl", "alias gsh"]
 
 
+def test_serve_lists_addresses_with_the_tool_the_system_has(installed_home):
+    expected = "alias serve='ifconfig | grep inet; python3 -m http.server'" if DARWIN \
+        else "alias serve='ip addr | grep inet; python3 -m http.server'"
+    assert Shell(installed_home).out("alias serve", mode="interactive") == expected
+
+
 def test_ls_and_grep_get_color(installed_home):
     if not DARWIN and not os.access("/usr/bin/dircolors", os.X_OK):
         pytest.skip("no /usr/bin/dircolors here, so .bash_aliases sets no color aliases")

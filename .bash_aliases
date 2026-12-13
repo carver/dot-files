@@ -19,7 +19,11 @@ if command -v nvim >/dev/null 2>&1; then
   alias vim='nvim'
 fi
 
-alias serve='ip addr | grep inet; python3 -m http.server'
+# Print this machine's addresses, then serve the current directory over HTTP
+case "$OSTYPE" in
+    darwin*) alias serve='ifconfig | grep inet; python3 -m http.server';;
+    *) alias serve='ip addr | grep inet; python3 -m http.server';;
+esac
 
 # 30 most-used commands from history
 alias freq='cut -f1 -d" " ~/.bash_history | sort | uniq -c | sort -nr | head -n 30'
