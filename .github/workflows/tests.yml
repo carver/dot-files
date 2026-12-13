@@ -47,3 +47,83 @@ jobs:
           chown -R tester "$GITHUB_WORKSPACE"
       - run: sudo -u tester -H env CI=true ./install.sh
       - run: sudo -u tester -H env CI=true python3 -m pytest --system
+
+  # A Mac with Homebrew, under the stock bash 3.2 and under Homebrew's bash.
+  macos-open:
+    name: ${{ matrix.os }}, Homebrew, ${{ matrix.bash }} bash
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      # Two of the four pairs: macOS runners are scarce, and a job that waits 15 minutes
+      # for one is cancelled.
+      matrix:
+        include:
+          - {os: macos-15, bash: stock}
+          - {os: macos-26, bash: brew}
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+      # The suite never opens a terminal window
+      HOMEBREW_BUNDLE_CASK_SKIP: ghostty
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache the nvim plugins the tests install
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/dotfiles-tests
+          key: nvim-plugins-${{ matrix.os }}-${{ hashFiles('nvim/init.vim') }}
+      - run: brew bundle --file=Brewfile
+      - if: matrix.bash == 'brew'
+        run: brew install bash
+      - name: pytest in a venv, and Homebrew ahead of /usr/bin so ctags is universal-ctags
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install pytest
+          echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - name: rust-analyzer, so the LSP attach test runs
+        run: rustup component add rust-analyzer rust-src
+      - name: What this ran against
+        run: |
+          sw_vers; uname -m
+          command -v bash nvim tmux ctags rg sed
+          bash --version | head -1; nvim --version | head -1; tmux -V; ctags --version | head -1
+      - run: python -m pytest -ra
+
+  # A locked Mac: no Homebrew on PATH, /bin/bash 3.2, BSD tools, and a sudo that refuses.
+  # neovim is upstream's tarball unpacked under $HOME, which needs no admin.
+  macos-locked:
+    name: macos-26, stock tools only
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache the nvim plugins the tests install
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/dotfiles-tests
+          key: nvim-plugins-macos-locked-${{ hashFiles('nvim/init.vim') }}
+      - name: pytest and flake8 from the Command Line Tools python
+        run: |
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install pytest flake8
+      - name: neovim from the release tarball into $HOME
+        run: |
+          mkdir -p "$HOME/opt"
+          curl -fsSL https://github.com/neovim/neovim/releases/latest/download/nvim-macos-arm64.tar.gz \
+            | tar -xz -C "$HOME/opt"
+      - name: A sudo that refuses, so any use of it fails the run
+        run: |
+          mkdir "$RUNNER_TEMP/nosudo"
+          printf '#!/bin/sh\necho "sudo is not available on a locked Mac" >&2\nexit 1\n' > "$RUNNER_TEMP/nosudo/sudo"
+          chmod +x "$RUNNER_TEMP/nosudo/sudo"
+      # CI stays unset inside env -i, so a test whose tool is missing (tmux) skips, not fails.
+      - name: Fast suite on the stock PATH
+        run: |
+          locked_path="$RUNNER_TEMP/nosudo:$RUNNER_TEMP/venv/bin:$HOME/opt/nvim-macos-arm64/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+          # HOMEBREW_PREFIX: the runner has Homebrew on disk, and .bashrc would find it
+          env -i HOME="$HOME" USER="$USER" PATH="$locked_path" HOMEBREW_PREFIX=/no-homebrew-here sh -ec '
+            sw_vers
+            bash --version | head -1
+            command -v nvim
+            if command -v brew tmux rg; then echo "Homebrew tools leaked onto PATH" >&2; exit 1; fi
+            python -m pytest -ra'

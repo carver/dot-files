@@ -144,13 +144,19 @@ fi
 link "$DOTFILE_REPO/.tmux.conf" ~/.tmux.conf
 
 # ---- ssh -------------------------------------------------------------------
-# Append only the keys that aren't already present.
-mkdir -p ~/.ssh
-touch ~/.ssh/authorized_keys
-while IFS= read -r key; do
-  [ -n "$key" ] || continue
-  grep -qxF -- "$key" ~/.ssh/authorized_keys || echo "$key" >>~/.ssh/authorized_keys
-done <"$DOTFILE_REPO/authorized_keys"
+# Append only the keys that aren't already present. Not on macOS: nothing there has
+# asked for inbound ssh, and the Mac may be an employer's.
+case "$OSTYPE" in
+  darwin*) ;;
+  *)
+    mkdir -p ~/.ssh
+    touch ~/.ssh/authorized_keys
+    while IFS= read -r key; do
+      [ -n "$key" ] || continue
+      grep -qxF -- "$key" ~/.ssh/authorized_keys || echo "$key" >>~/.ssh/authorized_keys
+    done <"$DOTFILE_REPO/authorized_keys"
+    ;;
+esac
 
 # ---- packages --------------------------------------------------------------
 # Everything above only touches $HOME. From here on it is apt, snap, sudoers and desktop
@@ -161,6 +167,12 @@ if [ "${DOTFILES_SKIP_PACKAGES:-}" = 1 ]; then
   echo "skipping packages (DOTFILES_SKIP_PACKAGES=1)"
   exit 0
 fi
+# The rest is apt, snap and GNOME. On macOS the tools come from Homebrew, which needs no
+# sudo, or from release tarballs under ~/.local; the README's macOS section has both.
+case "$OSTYPE" in darwin*)
+  echo "macOS: dotfiles linked. For the tools: brew bundle --file=\"$DOTFILE_REPO/Brewfile\""
+  exit 0;;
+esac
 # flake8: linter run by nvim-lint.  xclip: clipboard provider for neovim's 'clipboard'
 # option on X11.  ripgrep: the file lister and grepprg behind ctrlp in init.vim.
 # tmux: reads the .tmux.conf linked above.  fontconfig and xz-utils: fc-cache/fc-list

@@ -2,7 +2,9 @@
 
 import os
 
-from conftest import Shell, path_without, require
+import pytest
+
+from conftest import DARWIN, NO_HOMEBREW, Shell, path_without, require
 
 
 def test_dotdot_climbs_the_given_number_of_levels(installed_home):
@@ -32,7 +34,7 @@ def test_nvim_aliases_present_with_nvim(installed_home):
 
 def test_nvim_aliases_absent_without_nvim(installed_home):
     sh = Shell(installed_home, path=path_without("nvim"))
-    r = sh.run("alias n vi vim", mode="interactive", check=False)
+    r = sh.run("alias n vi vim", mode="interactive", check=False, env=NO_HOMEBREW)
     assert r.returncode != 0
     assert r.stdout == ""
 
@@ -40,7 +42,7 @@ def test_nvim_aliases_absent_without_nvim(installed_home):
 def test_alert_names_the_command_and_its_status(installed_home, tmp_path):
     fake_bin = tmp_path / "bin"
     fake_bin.mkdir()
-    notify = fake_bin / "notify-send"
+    notify = fake_bin / ("osascript" if DARWIN else "notify-send")
     notify.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\necho --\n')
     notify.chmod(0o755)
     sh = Shell(installed_home, path=f"{fake_bin}:{os.environ['PATH']}")
@@ -48,6 +50,15 @@ def test_alert_names_the_command_and_its_status(installed_home, tmp_path):
         'history -s "sleep 10; alert"\ntrue\nalert\n'
         'history -s "make || alert"\nfalse\nalert\n'
         'history -s "make && alert"\ntrue\nalert\n', mode="interactive")
+    if DARWIN:
+        script = ["-e", "on run a", "-e", "display notification (item 2 of a) with title (item 1 of a)",
+                  "-e", "end run"]
+        assert out.split("\n") == [
+            *script, "done", "sleep 10", "--",
+            *script, "failed", "make", "--",
+            *script, "done", "make", "--",
+        ]
+        return
     assert out.split("\n") == [
         "--urgency=normal", "-i", "terminal", "sleep 10", "--",
         "--urgency=normal", "-i", "error", "make", "--",
@@ -61,8 +72,15 @@ def test_everyday_aliases_exist(installed_home):
     assert names == ["alias serve", "alias freq", "alias ll", "alias la", "alias l", "alias gl", "alias gsh"]
 
 
+def test_serve_lists_addresses_with_the_tool_the_system_has(installed_home):
+    expected = "alias serve='ifconfig | grep inet; python3 -m http.server'" if DARWIN \
+        else "alias serve='ip addr | grep inet; python3 -m http.server'"
+    assert Shell(installed_home).out("alias serve", mode="interactive") == expected
+
+
 def test_ls_and_grep_get_color(installed_home):
-    if not os.access("/usr/bin/dircolors", os.X_OK):
-        return
+    if not DARWIN and not os.access("/usr/bin/dircolors", os.X_OK):
+        pytest.skip("no /usr/bin/dircolors here, so .bash_aliases sets no color aliases")
     out = Shell(installed_home).out("alias ls grep", mode="interactive")
-    assert out.split("\n") == ["alias ls='ls --color=auto'", "alias grep='grep --color=auto'"]
+    ls = "alias ls='ls -G'" if DARWIN else "alias ls='ls --color=auto'"
+    assert out.split("\n") == [ls, "alias grep='grep --color=auto'"]

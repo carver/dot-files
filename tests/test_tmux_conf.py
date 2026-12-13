@@ -1,6 +1,6 @@
 """The tmux config, read by a server on its own socket."""
 
-from conftest import REPO
+from conftest import DARWIN, REPO
 
 
 def test_config_loads_without_errors(tmux):
@@ -48,6 +48,10 @@ def test_escape_waits_ten_milliseconds(tmux):
 def test_true_color_and_the_tmux_terminfo(tmux):
     assert tmux.out("show-options", "-gv", "default-terminal") == "tmux-256color"
     assert "*:RGB" in tmux.lines("show-options", "-sv", "terminal-features")
+
+
+def test_copy_mode_reaches_the_macos_clipboard(tmux):
+    assert tmux.out("show", "-sv", "copy-command") == ("pbcopy" if DARWIN else "")
 
 
 def test_the_mouse_works(tmux):

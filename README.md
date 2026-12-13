@@ -10,8 +10,9 @@ idempotent.
 | `.bash_aliases` | `~/.bash_aliases` | Aliases and small functions such as `..`, `mcd`, `n`, `serve` and `freq`. |
 | `.inputrc` | `~/.inputrc`, and a copy at `/root/.inputrc` | Case-insensitive tab completion, in root's shells too. |
 | `nvim/` | `~/.config/nvim` | Neovim config. `init.vim` plus one `lua/carver/` module per feature, plugins via vim-plug. |
-| `.tmux.conf` | `~/.tmux.conf` | tmux config. `install.sh` installs tmux itself. |
-| `authorized_keys` | appended to `~/.ssh/authorized_keys` | Only the keys not already there. |
+| `.tmux.conf` | `~/.tmux.conf` | tmux config. `install.sh` installs tmux itself, on Linux. |
+| `authorized_keys` | appended to `~/.ssh/authorized_keys` | Only the keys not already there. Not on macOS. |
+| `Brewfile` | | The tools for macOS, through `brew bundle`. See macOS below. |
 
 ## tmux
 
@@ -69,6 +70,49 @@ the repo also sets, the repo wins. Move those lines to `~/.bashrc.local` to get 
 reads `~/.profile` and, through it, `~/.bashrc`, so `~/.bashrc.noninteractive.local` is the wider
 net. If `~/.bash_profile` or `~/.bash_login` exists, bash reads that instead of `~/.profile` and
 the repo file never runs; `install.sh` warns when it sees one.
+
+## macOS
+
+The shell files run under the bash 3.2 that macOS ships. `install.sh` links the dotfiles and
+stops there: it adds no ssh key and installs nothing.
+
+```
+chsh -s /bin/bash          # the login shell is zsh otherwise, and none of this loads
+./install.sh
+brew bundle                # neovim, tmux, ripgrep, flake8, universal-ctags, the font, Ghostty
+nvim --headless +'PlugInstall --sync' +qall
+```
+
+Without Homebrew or admin rights, the tools unpack under `~/.local`, which `.bashrc` puts
+first in `PATH`:
+
+```
+mkdir -p ~/.local/bin ~/.local/nvim
+curl -fsSL https://github.com/neovim/neovim/releases/latest/download/nvim-macos-arm64.tar.gz \
+  | tar -xz -C ~/.local/nvim --strip-components 1
+ln -sfn ~/.local/nvim/bin/nvim ~/.local/bin/nvim
+```
+
+tmux publishes macOS builds at `github.com/tmux/tmux-builds`, and the Hack Nerd Font ttfs go in
+`~/Library/Fonts`.
+
+Never create `~/.bash_profile`, which Homebrew's installer and `conda init` both suggest: bash
+reads it instead of `~/.profile` and the repo files stop loading. Their lines go in
+`~/.bashrc.local`.
+
+What differs from Linux:
+
+- `Alt-1` to `Alt-9` need the terminal to send Option as Alt. Ghostty:
+  `macos-option-as-alt = true` in `~/.config/ghostty/config`, with `font-family = Hack Nerd Font`.
+  Terminal.app: Settings, Profiles, Keyboard, "Use Option as Meta key".
+- `Ctrl-PageUp` and `Ctrl-PageDown` are `Fn-Ctrl-Up` and `Fn-Ctrl-Down` on a laptop keyboard.
+- A copy-mode selection in tmux goes to the clipboard through `pbcopy`.
+- neovim's `clipboard=unnamed` is the one macOS clipboard: a yank replaces what `Cmd-V` pastes.
+- Inside a login shell, which is every tmux pane, `/etc/profile` puts `/usr/bin` and the other
+  system directories first. `.bashrc` moves `~/bin`, `~/.local/bin` and Homebrew's `bin` and
+  `sbin`, where `/opt/homebrew` exists, back ahead of them.
+- `alert` shows its banner through `osascript`, `serve` lists addresses with `ifconfig`, and
+  `ls` colors come from `ls -G`.
 
 ## Neovim
 
@@ -130,5 +174,10 @@ the snap or the tarball, `/etc/sudoers.d/10-editor` is valid and points at it, a
 and a second run changes nothing. CI runs those on an ubuntu-24.04 runner, where snapd works, and
 inside ubuntu 24.04 and 26.04 containers, where it does not, so every push exercises both install
 paths.
+
+CI also runs the plain suite on macOS runners with Homebrew's tools from the `Brewfile`,
+on macOS 15 under the stock bash 3.2 and on macOS 26 under Homebrew's bash, and once with no Homebrew on
+`PATH`, a sudo that refuses and neovim from the release tarball. A test of a macOS-only branch
+is skipped on Linux, so those jobs are where it fails first and then passes.
 
 Every change here starts with a failing test. CLAUDE.md lists the seams.
