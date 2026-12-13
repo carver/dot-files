@@ -47,7 +47,13 @@ alias l='ls -CF'
 # Add an "alert" alias for long running commands.  Use like so:
 #   sleep 10; alert
 # Normal urgency: GNOME shows a banner for it, where low urgency can land straight in the tray.
-alias alert='notify-send --urgency=normal -i "$([ $? = 0 ] && echo terminal || echo error)" "$(history|tail -n1|sed -E -e '\''s/^[[:space:]]*[0-9]+[[:space:]]*//;s/[[:space:]]*[;&|]+[[:space:]]*alert$//'\'')"'
+# macOS has no notify-send; osascript shows the banner, titled done or failed. The command
+# reaches AppleScript as an argument, so its quotes need no escaping.
+case "$OSTYPE" in darwin*)
+alias alert='osascript -e "on run a" -e "display notification (item 2 of a) with title (item 1 of a)" -e "end run" "$([ $? = 0 ] && echo done || echo failed)" "$(history|tail -n1|sed -E -e '\''s/^[[:space:]]*[0-9]+[[:space:]]*//;s/[[:space:]]*[;&|]+[[:space:]]*alert$//'\'')"';;
+*)
+alias alert='notify-send --urgency=normal -i "$([ $? = 0 ] && echo terminal || echo error)" "$(history|tail -n1|sed -E -e '\''s/^[[:space:]]*[0-9]+[[:space:]]*//;s/[[:space:]]*[;&|]+[[:space:]]*alert$//'\'')"';;
+esac
 
 alias gl='git log --oneline --decorate --graph --all'
 alias gsh='git show'

@@ -42,7 +42,7 @@ def test_nvim_aliases_absent_without_nvim(installed_home):
 def test_alert_names_the_command_and_its_status(installed_home, tmp_path):
     fake_bin = tmp_path / "bin"
     fake_bin.mkdir()
-    notify = fake_bin / "notify-send"
+    notify = fake_bin / ("osascript" if DARWIN else "notify-send")
     notify.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\necho --\n')
     notify.chmod(0o755)
     sh = Shell(installed_home, path=f"{fake_bin}:{os.environ['PATH']}")
@@ -50,6 +50,15 @@ def test_alert_names_the_command_and_its_status(installed_home, tmp_path):
         'history -s "sleep 10; alert"\ntrue\nalert\n'
         'history -s "make || alert"\nfalse\nalert\n'
         'history -s "make && alert"\ntrue\nalert\n', mode="interactive")
+    if DARWIN:
+        script = ["-e", "on run a", "-e", "display notification (item 2 of a) with title (item 1 of a)",
+                  "-e", "end run"]
+        assert out.split("\n") == [
+            *script, "done", "sleep 10", "--",
+            *script, "failed", "make", "--",
+            *script, "done", "make", "--",
+        ]
+        return
     assert out.split("\n") == [
         "--urgency=normal", "-i", "terminal", "sleep 10", "--",
         "--urgency=normal", "-i", "error", "make", "--",
