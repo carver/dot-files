@@ -33,7 +33,9 @@ worked example, never recomputed the way the code does it.
   sandbox, where `sandbox-setup` already runs `install.sh`.
 
 CI runs `--system` on a snapd runner and in ubuntu 24.04 and 26.04 containers, so both nvim
-install branches are covered on every push.
+install branches are covered on every push. It runs the plain suite on macOS runners too. A
+test of a macOS-only branch (`darwin_only` in `tests/conftest.py`) is skipped on Linux: its red
+and green runs are those jobs, never a stubbed `uname` or `brew`.
 
 ## Writing
 

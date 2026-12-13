@@ -63,6 +63,8 @@ jobs:
     env:
       HOMEBREW_NO_AUTO_UPDATE: 1
       HOMEBREW_NO_INSTALL_CLEANUP: 1
+      # The suite never opens a terminal window
+      HOMEBREW_BUNDLE_CASK_SKIP: ghostty
     steps:
       - uses: actions/checkout@v4
       - name: Cache the nvim plugins the tests install
@@ -70,14 +72,13 @@ jobs:
         with:
           path: ~/.cache/dotfiles-tests
           key: nvim-plugins-${{ matrix.os }}-${{ hashFiles('nvim/init.vim') }}
-      # install.sh is apt-only below its package gate, so the workflow installs the tools.
-      - run: brew install neovim tmux universal-ctags ripgrep
+      - run: brew bundle --file=Brewfile
       - if: matrix.bash == 'brew'
         run: brew install bash
-      - name: pytest and flake8 in a venv, and Homebrew ahead of /usr/bin so ctags is universal-ctags
+      - name: pytest in a venv, and Homebrew ahead of /usr/bin so ctags is universal-ctags
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install pytest flake8
+          "$RUNNER_TEMP/venv/bin/pip" install pytest
           echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - name: rust-analyzer, so the LSP attach test runs
