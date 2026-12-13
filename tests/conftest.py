@@ -10,6 +10,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -17,6 +18,12 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 IN_CI = os.environ.get("CI") == "true"
+DARWIN = sys.platform == "darwin"
+# For a test of a macOS-only branch. Its red and green runs are the macOS CI jobs.
+darwin_only = pytest.mark.skipif(not DARWIN, reason="macOS only")
+# Environment for a shell that must not find Homebrew's tools. .bashrc adds Homebrew's bin
+# to PATH on its own, so path_without() alone can't hide a tool that lives there.
+NO_HOMEBREW = {"HOMEBREW_PREFIX": "/no-homebrew-here"}
 
 # Lines bash prints on stderr when it is told to be interactive without a terminal.
 INTERACTIVE_NOISE = ("cannot set terminal process group", "no job control in this shell")

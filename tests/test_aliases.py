@@ -2,7 +2,7 @@
 
 import os
 
-from conftest import Shell, path_without, require
+from conftest import NO_HOMEBREW, Shell, path_without, require
 
 
 def test_dotdot_climbs_the_given_number_of_levels(installed_home):
@@ -32,7 +32,7 @@ def test_nvim_aliases_present_with_nvim(installed_home):
 
 def test_nvim_aliases_absent_without_nvim(installed_home):
     sh = Shell(installed_home, path=path_without("nvim"))
-    r = sh.run("alias n vi vim", mode="interactive", check=False)
+    r = sh.run("alias n vi vim", mode="interactive", check=False, env=NO_HOMEBREW)
     assert r.returncode != 0
     assert r.stdout == ""
 

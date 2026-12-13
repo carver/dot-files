@@ -3,7 +3,7 @@
 import os
 import shutil
 
-from conftest import REPO, Shell, path_without, require
+from conftest import NO_HOMEBREW, REPO, Shell, darwin_only, path_without, require
 
 
 def test_editor_vars_are_the_absolute_nvim_path(home):
@@ -15,7 +15,8 @@ def test_editor_vars_are_the_absolute_nvim_path(home):
 
 def test_editor_vars_stay_unset_without_nvim(home):
     sh = Shell(home, path=path_without("nvim"))
-    assert sh.out('echo "${SUDO_EDITOR-unset} ${EDITOR-unset} ${VISUAL-unset}"') == "unset unset unset"
+    out = sh.out('echo "${SUDO_EDITOR-unset} ${EDITOR-unset} ${VISUAL-unset}"', env=NO_HOMEBREW)
+    assert out == "unset unset unset"
 
 
 def test_editor_is_found_in_a_directory_bashrc_adds_to_path(home):
@@ -46,6 +47,50 @@ def test_path_has_no_duplicates_when_sourced_twice(home):
     sh = Shell(home, path="/usr/local/bin:/usr/bin:/bin")
     parts = sh.out(f'source {REPO}/.bashrc\necho "$PATH"').split(":")
     assert len(parts) == len(set(parts)), parts
+
+
+@darwin_only
+def test_login_shell_keeps_local_bin_and_homebrew_ahead_of_the_system(installed_home):
+    """/etc/profile runs path_helper in every login shell, which puts /usr/bin and the
+    other system directories first. A tmux pane is a login shell inside a login shell, so
+    there the inherited entries would otherwise all land behind them."""
+    brew = installed_home / "brew"
+    (brew / "bin").mkdir(parents=True)
+    lead = [f"{installed_home}/.local/bin", f"{brew}/bin", f"{brew}/sbin"]
+    sh = Shell(installed_home, path="/usr/bin:/bin")
+    inner = sh.out('bash --login -c \'echo "$PATH"\'', mode="login", env={"HOMEBREW_PREFIX": str(brew)})
+    assert inner.split(":")[:3] == lead
+    assert len(inner.split(":")) == len(set(inner.split(":"))), inner
+
+
+@darwin_only
+def test_login_shell_keeps_local_bin_first_on_a_mac_without_homebrew(installed_home):
+    sh = Shell(installed_home, path="/usr/bin:/bin")
+    inner = sh.out('bash --login -c \'echo "$PATH"\'', mode="login", env=NO_HOMEBREW)
+    assert inner.split(":")[0] == f"{installed_home}/.local/bin"
+
+
+@darwin_only
+def test_sourcing_bashrc_again_in_a_login_shell_keeps_a_venv_first(installed_home):
+    sh = Shell(installed_home, path="/usr/bin:/bin")
+    out = sh.out('PATH="/some/venv/bin:$PATH"\n. ~/.bashrc\necho "$PATH"', mode="login", env=NO_HOMEBREW)
+    assert out.split(":")[0] == "/some/venv/bin"
+
+
+def test_homebrew_joins_path_behind_local_bin(home):
+    brew = home / "brew"
+    (brew / "bin").mkdir(parents=True)
+    sh = Shell(home, path="/usr/bin:/bin")
+    parts = sh.out('echo "$PATH"', env={"HOMEBREW_PREFIX": str(brew)}).split(":")
+    assert parts[:4] == [f"{home}/.local/bin", f"{brew}/bin", f"{brew}/sbin", "/usr/bin"]
+
+
+def test_a_shell_that_is_not_a_macos_login_shell_keeps_the_inherited_order(home):
+    """Only a macOS login shell has been through path_helper. Anywhere else, what the
+    parent put first stays first: an activated venv, say."""
+    inherited = f"/some/venv/bin:{home}/.local/bin:/usr/bin:/bin"
+    sh = Shell(home, path=inherited)
+    assert sh.out('echo "$PATH"', env=NO_HOMEBREW).split(":")[:2] == ["/some/venv/bin", f"{home}/.local/bin"]
 
 
 def test_home_bin_only_when_present(home):

@@ -14,15 +14,39 @@
 # can end up sourced twice in one shell; without the check PATH would stack
 # duplicates every time.
 _path_add() {
-    case ":$PATH:" in *":$2:"*) return 0;; esac
-    if [ "$1" = front ]; then PATH="$2:$PATH"; else PATH="$PATH:$2"; fi
+    case ":$PATH:" in *":$2:"*)
+        [ "$1" = front ] && [ -n "${_path_refront-}" ] || return 0
+        local rest=":$PATH:"
+        while case "$rest" in *":$2:"*) ;; *) false;; esac; do
+            rest="${rest%%":$2:"*}:${rest#*":$2:"}"
+        done
+        rest="${rest#:}"; PATH="${rest%:}";;
+    esac
+    if [ "$1" = front ]; then PATH="$2${PATH:+:$PATH}"; else PATH="${PATH:+$PATH:}$2"; fi
 }
+case "$OSTYPE" in darwin*)
+    # A macOS login shell has just had /etc/profile's path_helper put the system
+    # directories first, ahead of everything inherited. That is every tmux pane. So there a
+    # front entry already in PATH moves back to the front. Once per shell: sourcing this
+    # file again leaves alone what was put first since, an activated venv say.
+    if shopt -q login_shell && [ -z "${_path_refronted-}" ]; then
+        _path_refront=1 _path_refronted=1
+    fi;;
+esac
+# Homebrew, where there is one: at HOMEBREW_PREFIX, or Apple Silicon's /opt/homebrew
+_brew="${HOMEBREW_PREFIX:-/opt/homebrew}"
+if [ -d "$_brew/bin" ]; then
+    _path_add front "$_brew/sbin"
+    _path_add front "$_brew/bin"
+fi
+unset _brew
 _path_add front "$HOME/.local/bin"
 [ -d "$HOME/bin" ] && _path_add front "$HOME/bin"
 # golang: the toolchain, then binaries from `go install` (GOPATH defaults to ~/go)
 [ -d /usr/local/go/bin ] && _path_add back /usr/local/go/bin
 _path_add back "${GOPATH:-$HOME/go}/bin"
 unset -f _path_add
+unset _path_refront
 export PATH
 
 # After PATH is complete, so an nvim in ~/.local/bin counts. Full path, so it still
