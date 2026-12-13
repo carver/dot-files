@@ -2,11 +2,18 @@
 
 import subprocess
 
-from conftest import REPO, require
+import pytest
+
+from conftest import IN_CI, REPO, require
 
 
 def test_tags_skip_dependency_and_build_dirs(tmp_path):
-    require("ctags")
+    ctags = require("ctags")
+    # BSD ctags, which macOS ships as /usr/bin/ctags, has no long options at all
+    if subprocess.run([ctags, "--version"], capture_output=True).returncode != 0:
+        if IN_CI:
+            pytest.fail(f"{ctags} is BSD ctags, and CI installed universal-ctags")
+        pytest.skip(f"{ctags} is BSD ctags; make-ctags.sh needs universal-ctags")
     (tmp_path / "src").mkdir()
     (tmp_path / "src" / "app.py").write_text("def wanted_symbol():\n    pass\n")
     for junk in ("node_modules", "venv/lib", "static", ".tox"):
