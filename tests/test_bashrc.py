@@ -3,7 +3,7 @@
 import os
 import shutil
 
-from conftest import NO_HOMEBREW, REPO, Shell, darwin_only, path_without, require
+from conftest import DARWIN, NO_HOMEBREW, REPO, Shell, darwin_only, path_without, require
 
 
 def test_editor_vars_are_the_absolute_nvim_path(home):
@@ -91,6 +91,12 @@ def test_a_shell_that_is_not_a_macos_login_shell_keeps_the_inherited_order(home)
     inherited = f"/some/venv/bin:{home}/.local/bin:/usr/bin:/bin"
     sh = Shell(home, path=inherited)
     assert sh.out('echo "$PATH"', env=NO_HOMEBREW).split(":")[:2] == ["/some/venv/bin", f"{home}/.local/bin"]
+
+
+def test_apple_bash_keeps_quiet_about_zsh(home):
+    """Apple's bash prints three lines about zsh in every interactive shell without it."""
+    expected = "1" if DARWIN else "unset"
+    assert Shell(home).out('echo "${BASH_SILENCE_DEPRECATION_WARNING-unset}"') == expected
 
 
 def test_home_bin_only_when_present(home):

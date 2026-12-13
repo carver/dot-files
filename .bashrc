@@ -25,6 +25,8 @@ _path_add() {
     if [ "$1" = front ]; then PATH="$2${PATH:+:$PATH}"; else PATH="${PATH:+$PATH:}$2"; fi
 }
 case "$OSTYPE" in darwin*)
+    # Apple's bash prints three lines about zsh in every interactive shell without this
+    export BASH_SILENCE_DEPRECATION_WARNING=1
     # A macOS login shell has just had /etc/profile's path_helper put the system
     # directories first, ahead of everything inherited. That is every tmux pane. So there a
     # front entry already in PATH moves back to the front. Once per shell: sourcing this
