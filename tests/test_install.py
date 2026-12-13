@@ -160,6 +160,22 @@ def test_leftover_vim_state_gets_a_note(home):
 
 
 @darwin_only
+def test_macos_stops_before_the_linux_packages(home, tmp_path):
+    """Run without the skip flag, as a person would. sudo here records that it was called."""
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    called = tmp_path / "sudo-was-called"
+    sudo = fake_bin / "sudo"
+    sudo.write_text(f'#!/bin/sh\ntouch "{called}"\nexit 1\n')
+    sudo.chmod(0o755)
+    r = install(home, path=f"{fake_bin}:{os.environ['PATH']}", DOTFILES_SKIP_PACKAGES="")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert not called.exists()
+    assert r.stdout.splitlines()[-1] == \
+        f'macOS: dotfiles linked. For the tools: brew bundle --file="{REPO}/Brewfile"'
+
+
+@darwin_only
 def test_macos_gets_no_authorized_key(home):
     ok(home)
     assert not (home / ".ssh").exists()

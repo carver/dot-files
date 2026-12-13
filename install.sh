@@ -167,6 +167,12 @@ if [ "${DOTFILES_SKIP_PACKAGES:-}" = 1 ]; then
   echo "skipping packages (DOTFILES_SKIP_PACKAGES=1)"
   exit 0
 fi
+# The rest is apt, snap and GNOME. On macOS the tools come from Homebrew, which needs no
+# sudo, or from release tarballs under ~/.local; the README's macOS section has both.
+case "$OSTYPE" in darwin*)
+  echo "macOS: dotfiles linked. For the tools: brew bundle --file=\"$DOTFILE_REPO/Brewfile\""
+  exit 0;;
+esac
 # flake8: linter run by nvim-lint.  xclip: clipboard provider for neovim's 'clipboard'
 # option on X11.  ripgrep: the file lister and grepprg behind ctrlp in init.vim.
 # tmux: reads the .tmux.conf linked above.  fontconfig and xz-utils: fc-cache/fc-list
