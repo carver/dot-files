@@ -18,6 +18,17 @@ def test_editor_vars_stay_unset_without_nvim(home):
     assert sh.out('echo "${SUDO_EDITOR-unset} ${EDITOR-unset} ${VISUAL-unset}"') == "unset unset unset"
 
 
+def test_editor_is_found_in_a_directory_bashrc_adds_to_path(home):
+    """nvim unpacked under ~/.local, as on a machine with no package manager to ask."""
+    local_bin = home / ".local" / "bin"
+    local_bin.mkdir(parents=True)
+    nvim = local_bin / "nvim"
+    nvim.write_text("#!/bin/sh\n")
+    nvim.chmod(0o755)
+    sh = Shell(home, path=path_without("nvim"))
+    assert sh.out('echo "$SUDO_EDITOR" "$EDITOR" "$VISUAL"').split() == [str(nvim)] * 3
+
+
 def test_helpers_do_not_leak(home):
     out = Shell(home).out('echo "${_nvim-unset}"; declare -F _path_add || echo no-function')
     assert out.split("\n") == ["unset", "no-function"]

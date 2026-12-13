@@ -7,12 +7,6 @@
 #                                   For anything slow enough that a script shouldn't pay for it.
 
 # --- Cheap, always-useful environment (also for non-interactive shells, e.g. `ssh host cmd`)
-# Full path, so it still resolves where PATH is trimmed, like under sudo -e or cron.
-if _nvim="$(command -v nvim)"; then
-    export SUDO_EDITOR="$_nvim" EDITOR="$_nvim" VISUAL="$_nvim"
-fi
-unset _nvim
-
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
 
 # _path_add front|back DIR -- add DIR to PATH at most once. A login shell reaches
@@ -30,6 +24,13 @@ _path_add front "$HOME/.local/bin"
 _path_add back "${GOPATH:-$HOME/go}/bin"
 unset -f _path_add
 export PATH
+
+# After PATH is complete, so an nvim in ~/.local/bin counts. Full path, so it still
+# resolves where PATH is trimmed, like under sudo -e or cron.
+if _nvim="$(command -v nvim)"; then
+    export SUDO_EDITOR="$_nvim" EDITOR="$_nvim" VISUAL="$_nvim"
+fi
+unset _nvim
 
 # Don't let docker sbx cache the files locally, because I want to be able to edit them on the
 # host, and have the changes immediately visible. This has already bitten me once.
