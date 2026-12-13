@@ -25,8 +25,12 @@ alias serve='ip addr | grep inet; python3 -m http.server'
 alias freq='cut -f1 -d" " ~/.bash_history | sort | uniq -c | sort -nr | head -n 30'
 
 # color support of ls and grep
-if [ -x /usr/bin/dircolors ]; then
-    alias ls='ls --color=auto'
+# BSD ls on macOS: -G colors when stdout is a terminal
+case "$OSTYPE" in
+    darwin*) alias ls='ls -G';;
+    *) [ -x /usr/bin/dircolors ] && alias ls='ls --color=auto';;
+esac
+if alias ls >/dev/null 2>&1; then
     alias grep='grep --color=auto'
     alias fgrep='fgrep --color=auto'
     alias egrep='egrep --color=auto'

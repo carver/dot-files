@@ -2,7 +2,9 @@
 
 import os
 
-from conftest import NO_HOMEBREW, Shell, path_without, require
+import pytest
+
+from conftest import DARWIN, NO_HOMEBREW, Shell, path_without, require
 
 
 def test_dotdot_climbs_the_given_number_of_levels(installed_home):
@@ -62,7 +64,8 @@ def test_everyday_aliases_exist(installed_home):
 
 
 def test_ls_and_grep_get_color(installed_home):
-    if not os.access("/usr/bin/dircolors", os.X_OK):
-        return
+    if not DARWIN and not os.access("/usr/bin/dircolors", os.X_OK):
+        pytest.skip("no /usr/bin/dircolors here, so .bash_aliases sets no color aliases")
     out = Shell(installed_home).out("alias ls grep", mode="interactive")
-    assert out.split("\n") == ["alias ls='ls --color=auto'", "alias grep='grep --color=auto'"]
+    ls = "alias ls='ls -G'" if DARWIN else "alias ls='ls --color=auto'"
+    assert out.split("\n") == [ls, "alias grep='grep --color=auto'"]
